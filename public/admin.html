@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin — Pokemon Fireline</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ded8ff">
+</head>
+<body>
+<header class="topbar navbar navbar-expand px-3">
+  <h1>🛡️ Admin Fireline</h1>
+  <nav>
+    <span id="whoami"></span>
+    <a href="jogo.html">🎮 Jogo</a>
+    <a href="loja.html">🛒 Loja</a>
+    <a href="#" id="logout">Sair</a>
+  </nav>
+</header>
+
+<main class="game-wrap">
+  <p class="error" id="error"></p>
+  <p class="ok" id="ok"></p>
+
+  <section class="admin-stats" id="stats"></section>
+
+  <section class="chat card shadow" style="margin-top:18px">
+    <h3>🎁 Dar pokémon / item / dinheiro</h3>
+    <label for="giveUser">Usuário</label>
+    <select class="form-select" id="giveUser"></select>
+    <div class="row">
+      <div>
+        <label for="giveKind">Tipo</label>
+        <select class="form-select" id="giveKind">
+          <option value="pokemon">Pokémon</option>
+          <option value="item">Item</option>
+          <option value="money">Dinheiro ₽</option>
+        </select>
+      </div>
+      <div>
+        <label for="giveName">Nome (pokémon/item)</label>
+        <input class="form-control" id="giveName" placeholder="Ex.: Pikachu ou Poké Bola">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="giveQty">Quantidade</label>
+        <input class="form-control" id="giveQty" type="number" min="1" max="999" value="1">
+      </div>
+      <div>
+        <label for="giveLevel">Nível (pokémon)</label>
+        <input class="form-control" id="giveLevel" type="number" min="1" max="100" value="5">
+      </div>
+      <div>
+        <label for="giveMoney">Valor ₽ (dinheiro)</label>
+        <input class="form-control" id="giveMoney" type="number" value="1000">
+      </div>
+    </div>
+    <button class="btn btn-danger" id="giveBtn" style="margin-top:14px;width:100%">Entregar</button>
+  </section>
+
+  <section class="chat card shadow" style="margin-top:18px">
+    <h3>🗺️ Pokémons no mapa</h3>
+    <div class="row">
+      <div>
+        <label for="mapSpecies">Pokémon</label>
+        <input class="form-control" id="mapSpecies" placeholder="Ex.: Eevee">
+      </div>
+      <div>
+        <label for="mapLevel">Nível</label>
+        <input class="form-control" id="mapLevel" type="number" min="1" max="100" value="5">
+      </div>
+      <div>
+        <label for="mapQty">Quantidade</label>
+        <input class="form-control" id="mapQty" type="number" min="1" max="50" value="1">
+      </div>
+    </div>
+    <div class="row">
+      <div><label for="mapGroup">Mapa (grupo)</label><input class="form-control" id="mapGroup" type="number" value="3"></div>
+      <div><label for="mapNum">Mapa (número)</label><input class="form-control" id="mapNum" type="number" value="0"></div>
+      <div><label for="mapX">Posição X</label><input class="form-control" id="mapX" type="number" value="12"></div>
+      <div><label for="mapY">Posição Y</label><input class="form-control" id="mapY" type="number" value="10"></div>
+    </div>
+    <button class="btn btn-danger" id="mapBtn" style="margin-top:14px;width:100%">Colocar no mapa</button>
+    <div id="mapList" style="margin-top:14px"></div>
+  </section>
+
+  <section class="chat card shadow" style="margin-top:18px">
+    <h3>💾 Save inicial (pular Prof. Carvalho)</h3>
+    <p>Jogue uma vez até o quarto, salve dentro do jogo, baixe o arquivo .sav do emulador e envie aqui. Cada jogador baixa a cópia já com o nome dele, o gênero escolhido e o rival chamado Gary.</p>
+    <input class="form-control" id="saveTemplate" type="file" accept=".sav">
+    <button class="btn btn-danger" id="saveTemplateBtn" style="margin-top:12px;width:100%">Guardar save-modelo</button>
+  </section>
+
+  <section class="chat card shadow" style="margin-top:18px">
+    <h3>👥 Usuários</h3>
+    <input class="form-control" id="search" placeholder="Buscar por nome ou email...">
+    <div id="users" style="margin-top:14px;display:grid;gap:12px"></div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <a href="jogo.html"><span class="ico">🎮</span>Jogo</a>
+  <a href="loja.html"><span class="ico">🛒</span>Loja</a>
+  <a href="admin.html" class="active"><span class="ico">🛡️</span>Admin</a>
+</nav>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let me = null, users = [];
+
+async function api(url, options) {
+  const res = await fetch(url, options);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Erro.");
+  return data;
+}
+function showOk(msg) { $("ok").textContent = msg; $("error").textContent = ""; }
+function showErr(err) { $("error").textContent = err.message; $("ok").textContent = ""; }
+
+async function load() {
+  const meJson = await api("/api/me").catch(() => null);
+  if (!meJson) { location.href = "index.html"; return; }
+  me = meJson.user;
+  if (me.role !== "admin") {
+    $("error").textContent = "Acesso restrito à administração.";
+    return;
+  }
+  $("whoami").textContent = me.username + " · admin";
+  const stats = await api("/api/admin/stats");
+  $("stats").innerHTML = [
+    ["👥 Usuários", stats.users], ["🟢 Online", stats.online],
+    ["⭐ Pokémons", stats.pokemon], ["🗺️ No mapa", stats.mapPokemon],
+    ["⚔️ Batalhas", stats.battles], ["🛒 Anúncios", stats.listings],
+  ].map(([label, value]) =>
+    `<div class="stat"><strong>${value}</strong>${label}</div>`).join("");
+  await loadUsers();
+  await loadMap();
+}
+
+async function loadUsers() {
+  const data = await api("/api/admin/users?q=" + encodeURIComponent($("search").value));
+  users = data.users;
+  $("giveUser").innerHTML = users.map((u) =>
+    `<option value="${u.id}">${escapeHtml(u.username)} (₽${u.money})</option>`).join("");
+  $("users").innerHTML = users.map((u) => `
+    <article class="listing card shadow-sm user-row">
+      <div>
+        <strong>${escapeHtml(u.username)}</strong>
+        ${u.role === "admin" ? '<span class="badge-admin">ADMIN</span>' : ""}
+        <p>${escapeHtml(u.email)} · ${u.gender} · ₽${u.money} · ${u.pokemon_count} pokémon(s)</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="toggleRole(${u.id}, '${u.role}')">${u.role === "admin" ? "Tirar admin" : "Virar admin"}</button>
+        <button class="btn btn-secondary" onclick="resetPassword(${u.id}, '${escapeHtml(u.username)}')">Resetar senha</button>
+        <button class="btn btn-danger" onclick="deleteUser(${u.id}, '${escapeHtml(u.username)}')">Excluir</button>
+      </div>
+    </article>`).join("") || "<p>Nenhum usuário.</p>";
+}
+
+async function loadMap() {
+  const data = await api("/api/map-pokemon");
+  $("mapList").innerHTML = data.pokemon.length ? data.pokemon.map((w) => `
+    <article class="listing card shadow-sm user-row" style="margin-bottom:10px">
+      <div><strong>⭐ ${escapeHtml(w.species)} Nv ${w.level}</strong>
+      <p>Mapa ${w.mapGroup}/${w.mapNum} · posição (${w.x}, ${w.y})</p></div>
+      <div class="actions"><button class="btn btn-danger" onclick="removeMap(${w.id})">Remover</button></div>
+    </article>`).join("") : "<p>Nenhum pokémon no mapa ainda.</p>";
+}
+
+window.toggleRole = async (id, role) => {
+  try {
+    await api(`/api/admin/users/${id}/role`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: role === "admin" ? "user" : "admin" }),
+    });
+    showOk("Cargo atualizado."); load();
+  } catch (err) { showErr(err); }
+};
+window.resetPassword = async (id, name) => {
+  const password = prompt(`Nova senha para ${name} (mín. 8 caracteres):`);
+  if (!password) return;
+  try {
+    await api(`/api/admin/users/${id}/reset-password`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    showOk(`Senha de ${name} resetada.`);
+  } catch (err) { showErr(err); }
+};
+window.deleteUser = async (id, name) => {
+  if (!confirm(`Excluir a conta de ${name} para sempre?`)) return;
+  try {
+    await api(`/api/admin/users/${id}`, { method: "DELETE" });
+    showOk(`Conta de ${name} excluída.`); load();
+  } catch (err) { showErr(err); }
+};
+window.removeMap = async (id) => {
+  try { await api(`/api/admin/map-pokemon/${id}`, { method: "DELETE" }); load(); }
+  catch (err) { showErr(err); }
+};
+
+$("giveBtn").onclick = async () => {
+  try {
+    const kind = $("giveKind").value;
+    const data = await api(`/api/admin/users/${$("giveUser").value}/give`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind,
+        species: $("giveName").value, itemName: $("giveName").value,
+        quantity: Number($("giveQty").value), level: Number($("giveLevel").value),
+        money: Number($("giveMoney").value),
+      }),
+    });
+    showOk(data.message); load();
+  } catch (err) { showErr(err); }
+};
+$("mapBtn").onclick = async () => {
+  try {
+    const data = await api("/api/admin/map-pokemon", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        species: $("mapSpecies").value, level: Number($("mapLevel").value),
+        quantity: Number($("mapQty").value), mapGroup: Number($("mapGroup").value),
+        mapNum: Number($("mapNum").value), x: Number($("mapX").value), y: Number($("mapY").value),
+      }),
+    });
+    showOk(data.message); load();
+  } catch (err) { showErr(err); }
+};
+$("saveTemplateBtn").onclick = async () => {
+  const file = $("saveTemplate").files[0];
+  if (!file) { showErr(new Error("Escolha o arquivo .sav primeiro.")); return; }
+  try {
+    const data = await api("/api/admin/save-template", {
+      method: "POST", headers: { "Content-Type": "application/octet-stream" },
+      body: await file.arrayBuffer(),
+    });
+    showOk(data.message);
+  } catch (err) { showErr(err); }
+};
+$("search").oninput = () => loadUsers().catch(showErr);
+$("logout").onclick = async (e) => {
+  e.preventDefault();
+  await fetch("/api/logout", { method: "POST" });
+  location.href = "index.html";
+};
+load().catch(showErr);
+</script>
+</body>
+</html>
