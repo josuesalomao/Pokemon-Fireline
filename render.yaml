@@ -1,0 +1,24 @@
+# Publicação do Pokemon Fireline no Render (servidor + WebSocket)
+# O Vercel hospeda só a parte visual; o servidor precisa rodar aqui.
+services:
+  - type: web
+    name: pokemon-fireline
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MYSQL_HOST
+        sync: false
+      - key: MYSQL_PORT
+        value: "3306"
+      - key: MYSQL_USER
+        sync: false
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_DATABASE
+        sync: false
+      - key: MERCADOPAGO_ACCESS_TOKEN
+        sync: false

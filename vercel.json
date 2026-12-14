@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","cleanUrls":true,"outputDirectory":"public","rewrites":[{"destination":"https://pokemon-fireline.onrender.com/api/:path*","source":"/api/:path*"}]}
